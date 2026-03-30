@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 도입 ROI 시뮬레이터 — 소형 학원 전용</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<script src="chart.min.js"></script>
+<style>
+  :root {
+    --bg: #1a2f4a;
+    --bg2: #1e3a5f;
+    --bg3: #243f6a;
+    --gold: #F5A623;
+    --gold2: #ffbe5c;
+    --blue: #4a90d9;
+    --blue2: #5ba3e8;
+    --text: #f0f4f8;
+    --muted: #9ab0c8;
+    --border: #2a4a6b;
+    --red: #ff6b6b;
+    --green: #2ecc9a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── 헤더 ── */
+  header {
+    background: linear-gradient(135deg, #0f2035 0%, var(--bg2) 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 20px 20px;
+    text-align: center;
+  }
+  header .badge {
+    display: inline-block;
+    background: var(--gold);
+    color: #1a2f4a;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+  header h1 {
+    font-size: clamp(20px, 4vw, 30px);
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  header h1 span { color: var(--gold); }
+  header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* ── 스텝 네비 ── */
+  .step-nav {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    padding: 20px 20px 0;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  .step-nav .sn-item {
+    flex: 1;
+    text-align: center;
+    position: relative;
+    cursor: pointer;
+  }
+  .step-nav .sn-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 18px;
+    right: -50%;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    z-index: 0;
+  }
+  .step-nav .sn-item.done:not(:last-child)::after { background: var(--gold); }
+  .sn-circle {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--bg2);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+    margin: 0 auto 6px;
+    position: relative; z-index: 1;
+    transition: all .3s;
+  }
+  .sn-item.active .sn-circle {
+    border-color: var(--gold);
+    background: var(--gold);
+    color: #1a2f4a;
+    box-shadow: 0 0 12px rgba(245,166,35,.5);
+  }
+  .sn-item.done .sn-circle {
+    border-color: var(--gold);
+    background: transparent;
+    color: var(--gold);
+  }
+  .sn-label { font-size: 11px; color: var(--muted); }
+  .sn-item.active .sn-label { color: var(--gold); font-weight: 700; }
+
+  /* ── 메인 컨테이너 ── */
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px 16px 60px;
+  }
+
+  /* ── 패널 공통 ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    margin-bottom: 20px;
+  }
+  .panel-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .panel-title .ico {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: rgba(245,166,35,.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  /* ── 슬라이더 그룹 ── */
+  .slider-group { margin-bottom: 26px; }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .slider-label { font-size: 14px; font-weight: 500; }
+  .slider-val {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--gold);
+  }
+  .slider-val span { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--gold);
+    border: 3px solid var(--bg2);
+    box-shadow: 0 0 8px rgba(245,166,35,.6);
+    cursor: pointer;
+    transition: box-shadow .2s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 16px rgba(245,166,35,.8);
+  }
+  .slider-range { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── CTA 버튼 ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all .25s;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
+    color: #1a2f4a;
+    box-shadow: 0 4px 20px rgba(245,166,35,.35);
+  }
+  .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(245,166,35,.5); }
+  .btn-outline {
+    background: transparent;
+    border: 1.5px solid var(--blue2);
+    color: var(--blue2);
+  }
+  .btn-outline:hover { background: rgba(74,144,217,.20); }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* ── 스텝 숨기기 ── */
+  .step { display: none; }
+  .step.active { display: block; }
+
+  /* ── STEP2 Before/After ── */
+  .ba-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  @media(max-width:480px) { .ba-grid { grid-template-columns: 1fr; } }
+  .ba-card {
+    border-radius: 12px;
+    padding: 18px 16px;
+    border: 1px solid var(--border);
+  }
+  .ba-card.before { background: rgba(255,107,107,.10); border-color: rgba(255,107,107,.30); }
+  .ba-card.after  { background: rgba(46,204,154,.10); border-color: rgba(46,204,154,.30); }
+  .ba-card h3 { font-size: 12px; font-weight: 700; letter-spacing: 1px; margin-bottom: 14px; }
+  .ba-card.before h3 { color: var(--red); }
+  .ba-card.after  h3 { color: var(--green); }
+  .ba-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; align-items: center; }
+  .ba-row .label { color: var(--muted); }
+  .ba-row .val { font-weight: 700; font-size: 15px; }
+  .ba-card.before .val { color: #ff9494; }
+  .ba-card.after  .val { color: #5eedb8; }
+
+  /* 막대 비교 */
+  .bar-section { margin-bottom: 24px; }
+  .bar-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; font-weight: 500; }
+  .bar-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .bar-item { }
+  .bar-label-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .bar-track {
+    height: 12px;
+    background: var(--bg3);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 1s ease;
+  }
+  .bar-fill.before-fill { background: linear-gradient(90deg, var(--red), #ff9494); }
+  .bar-fill.after-fill  { background: linear-gradient(90deg, var(--green), #5eedb8); }
+
+  /* 스트레스 게이지 */
+  .stress-section { margin-bottom: 22px; }
+  .gauge-wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .gauge-box {
+    flex: 1; min-width: 140px;
+    background: var(--bg3);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .gauge-label { font-size: 11px; color: var(--muted); margin-bottom: 10px; letter-spacing: .5px; }
+  .gauge-ring {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    margin: 0 auto 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 900;
+    position: relative;
+  }
+  .gauge-ring svg {
+    position: absolute; top: 0; left: 0;
+    width: 80px; height: 80px;
+    transform: rotate(-90deg);
+  }
+  .gauge-ring .ring-num { position: relative; z-index: 1; }
+  .gauge-sub { font-size: 11px; color: var(--muted); }
+
+  /* ── STEP3 ROI ── */
+  .roi-hero {
+    background: linear-gradient(135deg, rgba(245,166,35,.12), rgba(50,102,173,.12));
+    border: 1px solid rgba(245,166,35,.3);
+    border-radius: 14px;
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 22px;
+  }
+  .roi-hero .roi-main {
+    font-size: clamp(32px, 8vw, 52px);
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .roi-hero .roi-sub { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .roi-hero .roi-period { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  @media(max-width:400px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-card {
+    background: var(--bg3);
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+  }
+  .kpi-card .kpi-ico { font-size: 22px; margin-bottom: 6px; }
+  .kpi-card .kpi-num {
+    font-size: clamp(20px, 5vw, 28px);
+    font-weight: 900;
+    color: var(--blue2);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .kpi-card .kpi-num.gold { color: var(--gold); }
+  .kpi-card .kpi-num.green { color: var(--green); }
+  .kpi-card .kpi-label { font-size: 12px; color: var(--muted); }
+
+  /* 차트 */
+  .chart-wrap {
+    background: var(--bg3);
+    border-radius: 12px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .chart-wrap h3 { font-size: 14px; font-weight: 700; margin-bottom: 16px; }
+  .chart-wrap canvas { max-height: 260px; }
+
+  /* 투자비 인풋 */
+  .invest-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .invest-row label { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .invest-input {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 8px 14px;
+    width: 160px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .invest-input:focus { border-color: var(--gold); }
+  .invest-unit { font-size: 13px; color: var(--muted); }
+
+  /* 회수 타임라인 */
+  .timeline {
+    background: var(--bg3);
+    border-radius: 12px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .timeline h3 { font-size: 14px; font-weight: 700; margin-bottom: 16px; }
+  .tl-track {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    position: relative;
+    margin-bottom: 8px;
+  }
+  .tl-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--blue), var(--gold));
+    transition: width 1s ease;
+    max-width: 100%;
+  }
+  .tl-marker {
+    position: absolute;
+    top: -5px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--gold);
+    border: 3px solid var(--bg2);
+    transform: translateX(-50%);
+    transition: left 1s ease;
+  }
+  .tl-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .tl-msg { text-align: center; font-size: 13px; margin-top: 10px; }
+  .tl-msg strong { color: var(--gold); }
+
+  /* 리셋 배너 */
+  .reset-bar {
+    background: rgba(74,144,217,.15);
+    border: 1px solid rgba(74,144,217,.35);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .reset-bar p { font-size: 13px; color: var(--muted); }
+
+  /* 반응형 */
+  @media(max-width:520px) {
+    .panel { padding: 20px 16px; }
+    .btn { padding: 12px 22px; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">AI ROI SIMULATOR</div>
+  <h1>소형 학원 <span>AI 도입</span> ROI 시뮬레이터</h1>
+  <p>3분 안에 우리 학원 AI 도입 효과를 수치로 확인하세요</p>
+</header>
+
+<!-- 스텝 네비 -->
+<div class="step-nav" id="stepNav">
+  <div class="sn-item active" data-step="1" onclick="jumpStep(1)">
+    <div class="sn-circle">1</div>
+    <div class="sn-label">현황 입력</div>
+  </div>
+  <div class="sn-item" data-step="2" onclick="jumpStep(2)">
+    <div class="sn-circle">2</div>
+    <div class="sn-label">비교 분석</div>
+  </div>
+  <div class="sn-item" data-step="3" onclick="jumpStep(3)">
+    <div class="sn-circle">3</div>
+    <div class="sn-label">ROI 리포트</div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ════ STEP 1 ════ -->
+  <div class="step active" id="step1">
+    <div class="panel">
+      <div class="panel-title"><div class="ico">📋</div>우리 학원 현황을 입력해 주세요</div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">👨‍🎓 현재 수강생 수</span>
+          <span class="slider-val" id="val-students">80<span>명</span></span>
+        </div>
+        <input type="range" id="sl-students" min="10" max="300" value="80" step="5" oninput="syncSlider('students',this.value)">
+        <div class="slider-range"><span>10명</span><span>300명</span></div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">👩‍💼 행정 담당 인력 수</span>
+          <span class="slider-val" id="val-staff">2<span>명</span></span>
+        </div>
+        <input type="range" id="sl-staff" min="1" max="10" value="2" step="1" oninput="syncSlider('staff',this.value)">
+        <div class="slider-range"><span>1명</span><span>10명</span></div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">⏱️ 하루 평균 행정 업무 시간</span>
+          <span class="slider-val" id="val-hours">3<span>시간</span></span>
+        </div>
+        <input type="range" id="sl-hours" min="1" max="10" value="3" step="0.5" oninput="syncSlider('hours',this.value)">
+        <div class="slider-range"><span>1시간</span><span>10시간</span></div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">📣 월 마케팅 외주 비용</span>
+          <span class="slider-val" id="val-marketing">50<span>만원</span></span>
+        </div>
+        <input type="range" id="sl-marketing" min="0" max="300" value="50" step="5" oninput="syncSlider('marketing',this.value)">
+        <div class="slider-range"><span>0원</span><span>300만원</span></div>
+      </div>
+
+    </div>
+
+    <!-- 미리보기 요약 -->
+    <div class="panel" style="background:var(--bg3); padding:18px 22px;">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;">
+        <div style="flex:1;min-width:120px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">월 행정시간 (현재)</div>
+          <div style="font-size:20px;font-weight:900;color:var(--red)" id="prev-totalHours">—</div>
+        </div>
+        <div style="flex:1;min-width:120px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">월 예상 절감비용</div>
+          <div style="font-size:20px;font-weight:900;color:var(--gold)" id="prev-saving">—</div>
+        </div>
+        <div style="flex:1;min-width:120px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">신규 상담 가능</div>
+          <div style="font-size:20px;font-weight:900;color:var(--green)" id="prev-consult">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button class="btn btn-gold" onclick="goStep(2)">비교 분석 보기 →</button>
+    </div>
+  </div>
+
+  <!-- ════ STEP 2 ════ -->
+  <div class="step" id="step2">
+    <div class="panel">
+      <div class="panel-title"><div class="ico">📊</div>Before vs After 비교</div>
+
+      <div class="ba-grid">
+        <div class="ba-card before">
+          <h3>⚠ AI 도입 전</h3>
+          <div class="ba-row"><span class="label">월 행정시간</span><span class="val" id="b-hours">—</span></div>
+          <div class="ba-row"><span class="label">마케팅 외주비</span><span class="val" id="b-mkt">—</span></div>
+          <div class="ba-row"><span class="label">신규 상담 여력</span><span class="val" id="b-consult">거의 없음</span></div>
+          <div class="ba-row"><span class="label">스트레스 지수</span><span class="val" id="b-stress">—</span></div>
+        </div>
+        <div class="ba-card after">
+          <h3>✅ AI 도입 후</h3>
+          <div class="ba-row"><span class="label">월 행정시간</span><span class="val" id="a-hours">—</span></div>
+          <div class="ba-row"><span class="label">마케팅 외주비</span><span class="val" id="a-mkt">—</span></div>
+          <div class="ba-row"><span class="label">신규 상담 여력</span><span class="val" id="a-consult">—</span></div>
+          <div class="ba-row"><span class="label">스트레스 지수</span><span class="val" id="a-stress">—</span></div>
+        </div>
+      </div>
+
+      <!-- 막대 비교 -->
+      <div class="bar-section">
+        <div class="bar-title">행정 업무 시간 비교 (시간/월)</div>
+        <div class="bar-wrap">
+          <div class="bar-item">
+            <div class="bar-label-row"><span style="color:var(--red)">도입 전</span><span id="bar-before-val">—</span></div>
+            <div class="bar-track"><div class="bar-fill before-fill" id="bar-before" style="width:0%"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-label-row"><span style="color:var(--green)">도입 후</span><span id="bar-after-val">—</span></div>
+            <div class="bar-track"><div class="bar-fill after-fill" id="bar-after" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 스트레스 게이지 -->
+      <div class="stress-section">
+        <div class="bar-title">원장님 스트레스 지수</div>
+        <div class="gauge-wrap">
+          <div class="gauge-box">
+            <div class="gauge-label">AI 도입 전</div>
+            <div class="gauge-ring" id="gauge-before">
+              <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="32" fill="none" stroke="rgba(224,85,85,.2)" stroke-width="8"/><circle id="ring-b" cx="40" cy="40" r="32" fill="none" stroke="#e05555" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/></svg>
+              <span class="ring-num" id="ring-b-num" style="color:var(--red)">—</span>
+            </div>
+            <div class="gauge-sub">위험 수준</div>
+          </div>
+          <div style="font-size:24px;color:var(--muted);">→</div>
+          <div class="gauge-box">
+            <div class="gauge-label">AI 도입 후</div>
+            <div class="gauge-ring" id="gauge-after">
+              <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="32" fill="none" stroke="rgba(61,184,122,.2)" stroke-width="8"/><circle id="ring-a" cx="40" cy="40" r="32" fill="none" stroke="#3db87a" stroke-width="8" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201"/></svg>
+              <span class="ring-num" id="ring-a-num" style="color:var(--green)">—</span>
+            </div>
+            <div class="gauge-sub">관리 가능</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="btn-row" style="justify-content:space-between;">
+      <button class="btn btn-outline" onclick="goStep(1)">← 수정하기</button>
+      <button class="btn btn-gold" onclick="goStep(3)">ROI 리포트 보기 →</button>
+    </div>
+  </div>
+
+  <!-- ════ STEP 3 ════ -->
+  <div class="step" id="step3">
+
+    <!-- 투자비 입력 -->
+    <div class="panel" style="padding:18px 22px;">
+      <div class="panel-title" style="margin-bottom:14px;"><div class="ico">💰</div>AI 도입 예상 월 비용 설정</div>
+      <div class="invest-row">
+        <label>월 AI 솔루션 비용</label>
+        <input type="number" class="invest-input" id="invest-input" value="30" min="1" max="500" oninput="renderStep3()">
+        <span class="invest-unit">만원 / 월</span>
+      </div>
+    </div>
+
+    <!-- ROI 히어로 -->
+    <div class="roi-hero">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">1년 순 절감액 (투자비 제외)</div>
+      <div class="roi-main" id="roi-net-annual">—</div>
+      <div class="roi-sub" id="roi-sub-text">—</div>
+      <div class="roi-period" id="roi-period-text">—</div>
+    </div>
+
+    <!-- KPI 카드 -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-ico">⏱️</div>
+        <div class="kpi-num gold" id="kpi-saved-hours">—</div>
+        <div class="kpi-label">월 절감 행정시간</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-ico">💸</div>
+        <div class="kpi-num green" id="kpi-monthly-saving">—</div>
+        <div class="kpi-label">월 절감 비용</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-ico">🤝</div>
+        <div class="kpi-num" id="kpi-consult">—</div>
+        <div class="kpi-label">월 신규 상담 가능 인원</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-ico">📈</div>
+        <div class="kpi-num gold" id="kpi-roi-pct">—</div>
+        <div class="kpi-label">연간 ROI</div>
+      </div>
+    </div>
+
+    <!-- 투자 회수 타임라인 -->
+    <div class="timeline">
+      <h3>💡 투자 회수 시점</h3>
+      <div class="tl-track">
+        <div class="tl-fill" id="tl-fill" style="width:0%"></div>
+        <div class="tl-marker" id="tl-marker" style="left:0%"></div>
+      </div>
+      <div class="tl-labels"><span>0개월</span><span>6개월</span><span>12개월</span><span>18개월</span><span>24개월</span></div>
+      <div class="tl-msg" id="tl-msg">—</div>
+    </div>
+
+    <!-- Chart.js 3년 비교 -->
+    <div class="chart-wrap">
+      <h3>📉 3년 누적 비용 비교</h3>
+      <canvas id="roiChart"></canvas>
+    </div>
+
+    <div class="chart-wrap">
+      <h3>📊 연도별 절감 효과</h3>
+      <canvas id="savingChart"></canvas>
+    </div>
+
+    <div class="reset-bar">
+      <p>입력값을 수정하면 모든 수치가 자동으로 업데이트됩니다.</p>
+      <button class="btn btn-outline" onclick="goStep(1)">← 처음부터 다시</button>
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+// ── 상태 ──
+const S = {
+  students: 80,
+  staff: 2,
+  hours: 3,
+  marketing: 50   // 만원
+};
+let roiChart = null, savingChart = null;
+
+// ── 슬라이더 동기화 ──
+function syncSlider(key, val) {
+  S[key] = parseFloat(val);
+  const unit = { students:'명', staff:'명', hours:'시간', marketing:'만원' }[key];
+  document.getElementById('val-' + key).innerHTML = val + '<span>' + unit + '</span>';
+  updatePreview();
+}
+
+// ── 계산 로직 ──
+function calc() {
+  const monthlyAdminHours = S.hours * 22;              // 월 행정시간
+  const savedHours = monthlyAdminHours * 0.9;          // 절감 시간 (90%)
+  const afterHours = monthlyAdminHours * 0.1;          // 도입 후 시간
+
+  const laborSaving = savedHours * 20000 / 10000;      // 만원 (시간당 2만원)
+  const mktSaving = S.marketing * 0.8;                 // 마케팅 외주 80% 절감
+  const monthlySaving = laborSaving + mktSaving;       // 월 절감비용 (만원)
+  const annualSaving = monthlySaving * 12;             // 연간 절감액
+
+  const newConsult = Math.floor(savedHours / 1.5);     // 신규 상담 가능 인원
+
+  // 스트레스 지수 (0~100): 하루시간/10 * 50 + 인원/300 * 30 + 마케팅/300 * 20
+  const stressBefore = Math.min(99, Math.round(
+    (S.hours / 10) * 50 + (S.students / 300) * 30 + (S.marketing / 300) * 20
+  ));
+  const stressAfter = Math.min(99, Math.round(stressBefore * 0.2));
+
+  return {
+    monthlyAdminHours,
+    savedHours,
+    afterHours,
+    laborSaving,
+    mktSaving,
+    monthlySaving,
+    annualSaving,
+    newConsult,
+    stressBefore,
+    stressAfter
+  };
+}
+
+function fmt만(v) { return v >= 10000 ? (v/10000).toFixed(1) + '억' : Math.round(v) + '만원'; }
+function fmt시(v) { return Math.round(v) + '시간'; }
+function fmt명(v) { return v + '명'; }
+
+// ── 미리보기 ──
+function updatePreview() {
+  const c = calc();
+  document.getElementById('prev-totalHours').textContent = fmt시(c.monthlyAdminHours);
+  document.getElementById('prev-saving').textContent = fmt만(c.monthlySaving);
+  document.getElementById('prev-consult').textContent = fmt명(c.newConsult);
+}
+
+// ── 스텝 이동 ──
+function goStep(n) {
+  if (n === 2) renderStep2();
+  if (n === 3) renderStep3();
+  setStep(n);
+}
+function jumpStep(n) {
+  // 이미 지나간 스텝만 이동 허용
+  const cur = getCurrentStep();
+  if (n <= cur) goStep(n);
+}
+function getCurrentStep() {
+  for (let i = 1; i <= 3; i++) {
+    if (document.getElementById('step' + i).classList.contains('active')) return i;
+  }
+  return 1;
+}
+function setStep(n) {
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById('step' + i).classList.toggle('active', i === n);
+  }
+  // 네비 업데이트
+  document.querySelectorAll('.sn-item').forEach(el => {
+    const s = parseInt(el.dataset.step);
+    el.classList.toggle('active', s === n);
+    el.classList.toggle('done', s < n);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── STEP2 렌더 ──
+function renderStep2() {
+  const c = calc();
+
+  document.getElementById('b-hours').textContent = fmt시(c.monthlyAdminHours);
+  document.getElementById('b-mkt').textContent = fmt만(S.marketing);
+  document.getElementById('b-stress').textContent = c.stressBefore + '점';
+  document.getElementById('b-consult').textContent = '거의 없음';
+
+  document.getElementById('a-hours').textContent = fmt시(c.afterHours);
+  document.getElementById('a-mkt').textContent = fmt만(S.marketing * 0.2);
+  document.getElementById('a-stress').textContent = c.stressAfter + '점';
+  document.getElementById('a-consult').textContent = '+' + fmt명(c.newConsult);
+
+  // 막대
+  const maxH = c.monthlyAdminHours;
+  const bPct = 100;
+  const aPct = 10;
+  document.getElementById('bar-before').style.width = bPct + '%';
+  document.getElementById('bar-after').style.width = aPct + '%';
+  document.getElementById('bar-before-val').textContent = fmt시(c.monthlyAdminHours);
+  document.getElementById('bar-after-val').textContent = fmt시(c.afterHours);
+
+  // 스트레스 게이지 링
+  animateRing('ring-b', 'ring-b-num', c.stressBefore);
+  animateRing('ring-a', 'ring-a-num', c.stressAfter);
+}
+
+function animateRing(ringId, numId, pct) {
+  const circ = 201; // 2π × 32
+  const offset = circ - (circ * pct / 100);
+  const el = document.getElementById(ringId);
+  const numEl = document.getElementById(numId);
+  el.style.transition = 'stroke-dashoffset 1s ease';
+  el.style.strokeDashoffset = offset;
+  numEl.textContent = pct + '%';
+}
+
+// ── STEP3 렌더 ──
+function renderStep3() {
+  const c = calc();
+  const investPerMonth = parseFloat(document.getElementById('invest-input').value) || 30;
+  const annualInvest = investPerMonth * 12;
+  const netAnnual = c.annualSaving - annualInvest;
+  const roiPct = annualInvest > 0 ? Math.round((netAnnual / annualInvest) * 100) : 0;
+
+  // 회수 시점 (개월)
+  const paybackMonths = investPerMonth > 0 ? (investPerMonth / c.monthlySaving) * 1 : 0;
+  const paybackReal = c.monthlySaving > investPerMonth
+    ? investPerMonth / (c.monthlySaving - investPerMonth)
+    : Infinity;
+
+  document.getElementById('roi-net-annual').textContent = fmt만(netAnnual > 0 ? netAnnual : 0) + ' 절감';
+  document.getElementById('roi-sub-text').textContent =
+    '연간 절감액 ' + fmt만(c.annualSaving) + ' − AI 비용 ' + fmt만(annualInvest);
+  document.getElementById('roi-period-text').textContent =
+    'ROI ' + roiPct + '% | 투자 대비 ' + (roiPct + 100) + '% 효과';
+
+  document.getElementById('kpi-saved-hours').textContent = fmt시(c.savedHours);
+  document.getElementById('kpi-monthly-saving').textContent = fmt만(c.monthlySaving);
+  document.getElementById('kpi-consult').textContent = fmt명(c.newConsult) + '/월';
+  document.getElementById('kpi-roi-pct').textContent = roiPct + '%';
+
+  // 타임라인 (최대 24개월 기준)
+  let pb = Infinity;
+  if (c.monthlySaving > 0) {
+    // 누적 절감 >= 투자비 시점
+    for (let m = 1; m <= 36; m++) {
+      if (c.monthlySaving * m >= investPerMonth * m + investPerMonth) { pb = m; break; }
+    }
+    // 단순: 초기 투자 없이 월 단위로 손익분기
+    pb = c.monthlySaving > investPerMonth ? 1 : Math.ceil(investPerMonth / (c.monthlySaving - investPerMonth + 0.01));
+  }
+  const pbClamped = Math.min(pb, 24);
+  const tlPct = Math.min((pbClamped / 24) * 100, 100);
+  document.getElementById('tl-fill').style.width = tlPct + '%';
+  document.getElementById('tl-marker').style.left = tlPct + '%';
+  document.getElementById('tl-msg').innerHTML =
+    pb <= 1 ? '<strong>즉시 흑자!</strong> 도입 첫 달부터 수익이 납니다' :
+    pb <= 24 ? '투자 회수 시점: <strong>' + pb + '개월</strong> 후 손익분기점 도달' :
+    '현재 설정에서는 <strong>장기 투자</strong> 관점으로 접근을 권장합니다';
+
+  // 차트
+  renderCharts(c, investPerMonth, annualInvest);
+}
+
+function renderCharts(c, investPerMonth, annualInvest) {
+  const labels = ['1년차', '2년차', '3년차'];
+
+  // 누적 비용 비교 (만원)
+  const beforeCost = [
+    S.marketing * 12,
+    S.marketing * 12 * 2,
+    S.marketing * 12 * 3
+  ];
+  const afterCost = [
+    annualInvest + S.marketing * 12 * 0.2,
+    (annualInvest + S.marketing * 12 * 0.2) * 2,
+    (annualInvest + S.marketing * 12 * 0.2) * 3
+  ];
+
+  // 누적 절감
+  const netSavings = [
+    c.annualSaving - annualInvest,
+    (c.annualSaving - annualInvest) * 2,
+    (c.annualSaving - annualInvest) * 3
+  ];
+
+  const chartDefaults = {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: '#7a90aa', font: { family: 'Noto Sans KR', size: 12 } } },
+      tooltip: {
+        backgroundColor: '#112236',
+        borderColor: '#1e3a5a',
+        borderWidth: 1,
+        titleColor: '#e8edf5',
+        bodyColor: '#7a90aa',
+        callbacks: {
+          label: ctx => ' ' + Math.round(ctx.raw).toLocaleString() + '만원'
+        }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#7a90aa' }, grid: { color: 'rgba(30,58,90,.5)' } },
+      y: {
+        ticks: { color: '#7a90aa', callback: v => Math.round(v) + '만' },
+        grid: { color: 'rgba(30,58,90,.5)' }
+      }
+    }
+  };
+
+  // ── 3년 누적 비용 차트 ──
+  if (roiChart) roiChart.destroy();
+  roiChart = new Chart(document.getElementById('roiChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'AI 도입 전 비용',
+          data: beforeCost,
+          backgroundColor: 'rgba(224,85,85,.7)',
+          borderColor: '#e05555',
+          borderWidth: 1,
+          borderRadius: 6
+        },
+        {
+          label: 'AI 도입 후 비용',
+          data: afterCost,
+          backgroundColor: 'rgba(50,102,173,.7)',
+          borderColor: '#3266ad',
+          borderWidth: 1,
+          borderRadius: 6
+        }
+      ]
+    },
+    options: chartDefaults
+  });
+
+  // ── 연도별 절감 효과 차트 ──
+  if (savingChart) savingChart.destroy();
+  savingChart = new Chart(document.getElementById('savingChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '연간 절감액',
+          data: [c.annualSaving, c.annualSaving, c.annualSaving],
+          backgroundColor: 'rgba(61,184,122,.7)',
+          borderColor: '#3db87a',
+          borderWidth: 1,
+          borderRadius: 6
+        },
+        {
+          label: 'AI 투자비',
+          data: [annualInvest, annualInvest, annualInvest],
+          backgroundColor: 'rgba(245,166,35,.5)',
+          borderColor: '#F5A623',
+          borderWidth: 1,
+          borderRadius: 6
+        },
+        {
+          label: '순 절감액 (누적)',
+          data: netSavings.map(v => Math.max(v, 0)),
+          type: 'line',
+          borderColor: '#F5A623',
+          backgroundColor: 'rgba(245,166,35,.1)',
+          pointBackgroundColor: '#F5A623',
+          pointRadius: 5,
+          fill: true,
+          tension: 0.3,
+          yAxisID: 'y'
+        }
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: {
+        ...chartDefaults.plugins,
+        tooltip: {
+          ...chartDefaults.plugins.tooltip,
+          callbacks: {
+            label: ctx => ' ' + Math.round(ctx.raw).toLocaleString() + '만원'
+          }
+        }
+      }
+    }
+  });
+}
+
+// ── 초기화 ──
+updatePreview();
+</script>
+</body>
+</html>
